@@ -51,9 +51,65 @@ const getMarathonSummaryFromDB = async () => {
   };
 };
 
+const buildPhoneRegex = (rawPhone: string): RegExp | null => {
+  const digits = rawPhone.replace(/\D/g, "");
+  if (digits.length < 8) return null;
+
+  let localDigits = digits;
+  if (digits.startsWith("880") && digits.length >= 13) {
+    localDigits = digits.slice(2);
+  } else if (digits.length === 10 && digits.startsWith("1")) {
+    localDigits = `0${digits}`;
+  }
+
+  const flexiblePattern = localDigits.split("").join("[-\\s]*");
+  return new RegExp(`^(\\+?88)?[-\\s]*${flexiblePattern}$`);
+};
+
 const createRegistrationInDB = async (
   payload: Partial<IMarathonRegistration>
 ) => {
+  const normalizedEmail = payload.email?.toLowerCase().trim() || "";
+  const trimmedPhone = payload.mobileNumber?.trim() || "";
+  const phoneRegex = trimmedPhone ? buildPhoneRegex(trimmedPhone) : null;
+
+  const duplicateConditions: Record<string, unknown>[] = [];
+  if (trimmedPhone) {
+    duplicateConditions.push({
+      mobileNumber: phoneRegex ? { $regex: phoneRegex } : trimmedPhone,
+    });
+  }
+  if (normalizedEmail) {
+    duplicateConditions.push({ email: normalizedEmail });
+  }
+
+  if (duplicateConditions.length > 0) {
+    const existingRegistration = await MarathonRegistrationModel.findOne({
+      paymentStatus: { $ne: "rejected" },
+      $or: duplicateConditions,
+    });
+
+    if (existingRegistration) {
+      const sameEmail =
+        normalizedEmail && existingRegistration.email === normalizedEmail;
+      const samePhone =
+        trimmedPhone &&
+        (phoneRegex
+          ? phoneRegex.test(existingRegistration.mobileNumber)
+          : existingRegistration.mobileNumber === trimmedPhone);
+
+      const error = new Error(
+        samePhone && sameEmail
+          ? "You have already registered for the marathon with this mobile number and email."
+          : samePhone
+            ? "This mobile number is already registered for the marathon."
+            : "This email is already registered for the marathon."
+      ) as Error & { statusCode?: number };
+      error.statusCode = 400;
+      throw error;
+    }
+  }
+
   const settings = await getOrCreateSettings();
   const fee =
     payload.category === "Advisor RSWA" ? 500 : settings.registrationFee ?? 55;
