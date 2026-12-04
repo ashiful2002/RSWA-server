@@ -1,5 +1,6 @@
 export interface IBloodGroup {
   _id?: string;
+  email?: string;
   Timestamp?: string;
   Name: string;
   Blood_Group: string;

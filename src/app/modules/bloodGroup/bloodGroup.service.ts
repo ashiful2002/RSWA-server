@@ -224,9 +224,125 @@ const createBloodGroupInDB = async (data: IBloodGroup) => {
   return result;
 };
 
+const buildPhoneLookupRegex = (rawPhone: string): RegExp | null => {
+  const digits = rawPhone.replace(/\D/g, "");
+  if (digits.length < 8) return null;
+
+  let localDigits = digits;
+  if (digits.startsWith("880") && digits.length >= 13) {
+    localDigits = digits.slice(2);
+  } else if (digits.length === 10 && digits.startsWith("1")) {
+    localDigits = `0${digits}`;
+  }
+
+  const flexiblePattern = localDigits.split("").join("[-\\s]*");
+  return new RegExp(`^(\\+?88)?[-\\s]*${flexiblePattern}$`);
+};
+
+const findBloodDonorByPhoneFromDB = async (phone: string) => {
+  const trimmed = phone.trim();
+  if (!trimmed) return null;
+
+  const exactMatch = await BloodGroup.findOne({ Phone_Number: trimmed });
+  if (exactMatch) return exactMatch;
+
+  const regex = buildPhoneLookupRegex(trimmed);
+  if (!regex) return null;
+
+  return await BloodGroup.findOne({ Phone_Number: { $regex: regex } });
+};
+
+const formatBloodTimestamp = () => {
+  const now = new Date();
+  const month = now.getMonth() + 1;
+  const day = now.getDate();
+  const year = now.getFullYear();
+  const hours = now.getHours();
+  const minutes =
+    now.getMinutes() < 10 ? `0${now.getMinutes()}` : now.getMinutes();
+  return `${month}/${day}/${year} ${hours}:${minutes}`;
+};
+
+const removeSyncedBloodDonorByEmail = async (email: string) => {
+  const normalizedEmail = email.toLowerCase().trim();
+  if (!normalizedEmail) return;
+  await BloodGroup.deleteOne({ email: normalizedEmail });
+};
+
+const syncUserProfileToBloodGroup = async (user: {
+  email: string;
+  name?: string;
+  displayName?: string;
+  phone?: string;
+  bloodGroup?: string;
+  sscBatch?: string;
+  presentAddress?: string;
+  permanentAddress?: string;
+  showInBloodBank?: boolean;
+}) => {
+  const normalizedEmail = user.email.toLowerCase().trim();
+
+  if (user.showInBloodBank === false) {
+    await removeSyncedBloodDonorByEmail(normalizedEmail);
+    return null;
+  }
+
+  if (!user.bloodGroup?.trim() || !user.phone?.trim()) {
+    return null;
+  }
+
+  const donorPayload: Partial<IBloodGroup> = {
+    email: normalizedEmail,
+    Name: (
+      user.name ||
+      user.displayName ||
+      normalizedEmail.split("@")[0]
+    ).trim(),
+    Blood_Group: user.bloodGroup.trim(),
+    Phone_Number: user.phone.trim(),
+    SSC_Batch: user.sscBatch?.trim() || "",
+    Present_Address: user.presentAddress?.trim() || "",
+    Permanent_Address: user.permanentAddress?.trim() || "",
+    agree: true,
+  };
+
+  const existingByEmail = await BloodGroup.findOne({ email: normalizedEmail });
+  const existingByPhone = await findBloodDonorByPhoneFromDB(user.phone);
+
+  if (existingByPhone) {
+    if (
+      existingByEmail &&
+      existingByEmail._id.toString() !== existingByPhone._id.toString()
+    ) {
+      await BloodGroup.findByIdAndDelete(existingByEmail._id);
+    }
+    return await BloodGroup.findByIdAndUpdate(
+      existingByPhone._id,
+      { $set: donorPayload },
+      { returnDocument: "after" }
+    );
+  }
+
+  if (existingByEmail) {
+    return await BloodGroup.findByIdAndUpdate(
+      existingByEmail._id,
+      { $set: donorPayload },
+      { returnDocument: "after" }
+    );
+  }
+
+  return await BloodGroup.create({
+    ...donorPayload,
+    Timestamp: formatBloodTimestamp(),
+  });
+};
+
 export const bloodGroupService = {
   getBloodGroupsFromDB,
   updateBloodGroupInDB,
   deleteBloodGroupFromDB,
   createBloodGroupInDB,
+  findBloodDonorByPhoneFromDB,
+  syncUserProfileToBloodGroup,
+  removeSyncedBloodDonorByEmail,
 };

@@ -1,6 +1,13 @@
 import User from "./user.model";
 import Property from "../properties/property.model";
-import { IUser, TUserRole } from "./user.interface";
+import {
+  IDonationHistoryEntry,
+  IUser,
+  TProfileStatus,
+  TUserRole,
+} from "./user.interface";
+import { bloodGroupService } from "../bloodGroup/bloodGroup.service";
+import { sendDonationEligibilityEmail } from "../../utils/sendEmail";
 
 const getAllUsersFromDB = async () => {
   return await User.find({ isDeleted: { $ne: true } }).sort({ createdAt: -1 });
@@ -47,10 +54,56 @@ const markUserAsFraudInDB = async (email: string) => {
 
 const updateUserInDB = async (email: string, updateData: Partial<IUser>) => {
   const normalizedEmail = email.toLowerCase().trim();
-  return await User.updateOne(
+  const safeFields: Partial<IUser> = {
+    displayName: updateData.displayName,
+    name: updateData.name || updateData.displayName,
+    phone: updateData.phone,
+    bloodGroup: updateData.bloodGroup,
+    sscBatch: updateData.sscBatch,
+    presentAddress: updateData.presentAddress,
+    permanentAddress: updateData.permanentAddress,
+    occupation: updateData.occupation,
+    showInBloodBank: updateData.showInBloodBank,
+    profileStatus: "pending",
+    profileSubmittedAt: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  };
+
+  Object.keys(safeFields).forEach((key) => {
+    if (safeFields[key as keyof IUser] === undefined) {
+      delete safeFields[key as keyof IUser];
+    }
+  });
+
+  return await User.findOneAndUpdate(
     { email: normalizedEmail, isDeleted: { $ne: true } },
-    { $set: updateData }
+    { $set: safeFields },
+    { returnDocument: "after" }
   );
+};
+
+const updateProfileStatusInDB = async (
+  email: string,
+  profileStatus: TProfileStatus
+) => {
+  const normalizedEmail = email.toLowerCase().trim();
+  const updatedUser = await User.findOneAndUpdate(
+    { email: normalizedEmail, isDeleted: { $ne: true } },
+    { $set: { profileStatus, updated_at: new Date().toISOString() } },
+    { returnDocument: "after" }
+  );
+
+  if (!updatedUser) {
+    return null;
+  }
+
+  if (profileStatus === "approved") {
+    await bloodGroupService.syncUserProfileToBloodGroup(updatedUser);
+  } else if (profileStatus === "rejected") {
+    await bloodGroupService.removeSyncedBloodDonorByEmail(normalizedEmail);
+  }
+
+  return updatedUser;
 };
 
 const saveUserToDB = async (userData: IUser) => {
@@ -100,6 +153,139 @@ const deleteUserFromDB = async (email: string) => {
   );
 };
 
+interface DonationUpdatePayload {
+  donationCount?: number;
+  lastDonationDate?: string | null;
+  donationReminderOptIn?: boolean;
+  donationHistory?: IDonationHistoryEntry[];
+  newDonation?: IDonationHistoryEntry;
+}
+
+const updateDonationInfoInDB = async (
+  email: string,
+  payload: DonationUpdatePayload
+) => {
+  const normalizedEmail = email.toLowerCase().trim();
+  const existing = await User.findOne({
+    email: normalizedEmail,
+    isDeleted: { $ne: true },
+  });
+
+  if (!existing) {
+    return null;
+  }
+
+  let nextCount =
+    typeof payload.donationCount === "number" && payload.donationCount >= 0
+      ? payload.donationCount
+      : existing.donationCount ?? 0;
+
+  let nextLastDate =
+    payload.lastDonationDate !== undefined
+      ? payload.lastDonationDate || undefined
+      : existing.lastDonationDate;
+
+  let nextHistory: IDonationHistoryEntry[] = Array.isArray(
+    payload.donationHistory
+  )
+    ? payload.donationHistory
+    : [...(existing.donationHistory || [])];
+
+  if (payload.newDonation?.date) {
+    const donatedDate = payload.newDonation.date.trim();
+    nextHistory = [
+      {
+        date: donatedDate,
+        note: payload.newDonation.note?.trim() || undefined,
+      },
+      ...nextHistory,
+    ].sort((a, b) => b.date.localeCompare(a.date));
+
+    if (typeof payload.donationCount !== "number") {
+      nextCount = (existing.donationCount ?? 0) + 1;
+    }
+
+    if (!nextLastDate || donatedDate >= nextLastDate) {
+      nextLastDate = donatedDate;
+    }
+  }
+
+  const updateFields: Record<string, unknown> = {
+    donationCount: nextCount,
+    lastDonationDate: nextLastDate || null,
+    donationHistory: nextHistory,
+    updated_at: new Date().toISOString(),
+  };
+
+  if (typeof payload.donationReminderOptIn === "boolean") {
+    updateFields.donationReminderOptIn = payload.donationReminderOptIn;
+  }
+
+  if (nextLastDate !== existing.lastDonationDate) {
+    updateFields.eligibilityEmailSentForDate = null;
+  }
+
+  return await User.findOneAndUpdate(
+    { email: normalizedEmail, isDeleted: { $ne: true } },
+    { $set: updateFields },
+    { returnDocument: "after" }
+  );
+};
+
+const sendFourMonthDonationReminders = async () => {
+  const fourMonthsAgo = new Date();
+  fourMonthsAgo.setMonth(fourMonthsAgo.getMonth() - 4);
+
+  const candidates = await User.find({
+    isDeleted: { $ne: true },
+    lastDonationDate: { $nin: [null, ""] },
+    donationReminderOptIn: { $ne: false },
+  });
+
+  let sent = 0;
+  let failed = 0;
+  const dueUsers = candidates.filter((u) => {
+    if (!u.lastDonationDate) return false;
+    if (u.eligibilityEmailSentForDate === u.lastDonationDate) return false;
+    const lastDate = new Date(u.lastDonationDate);
+    if (Number.isNaN(lastDate.getTime())) return false;
+    return lastDate <= fourMonthsAgo;
+  });
+
+  for (const donor of dueUsers) {
+    try {
+      await sendDonationEligibilityEmail({
+        to: donor.email,
+        name:
+          donor.name || donor.displayName || donor.email.split("@")[0],
+        lastDonationDate: donor.lastDonationDate as string,
+        bloodGroup: donor.bloodGroup,
+      });
+
+      await User.updateOne(
+        { _id: donor._id },
+        {
+          $set: {
+            eligibilityEmailSentForDate: donor.lastDonationDate,
+            updated_at: new Date().toISOString(),
+          },
+        }
+      );
+      sent += 1;
+    } catch (err) {
+      console.error(`Failed to send reminder to ${donor.email}:`, err);
+      failed += 1;
+    }
+  }
+
+  return {
+    checked: candidates.length,
+    due: dueUsers.length,
+    sent,
+    failed,
+  };
+};
+
 export const userService = {
   getAllUsersFromDB,
   getUserByEmailFromDB,
@@ -107,6 +293,9 @@ export const userService = {
   updateUserRoleInDB,
   markUserAsFraudInDB,
   updateUserInDB,
+  updateProfileStatusInDB,
+  updateDonationInfoInDB,
+  sendFourMonthDonationReminders,
   saveUserToDB,
   deleteUserFromDB,
 };

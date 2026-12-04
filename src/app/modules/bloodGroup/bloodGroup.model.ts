@@ -3,6 +3,9 @@ import { IBloodGroup } from "./bloodGroup.interface";
 
 const bloodGroupSchema = new Schema<IBloodGroup>(
   {
+    email: {
+      type: String,
+    },
     Timestamp: {
       type: String,
     },

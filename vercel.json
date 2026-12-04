@@ -12,5 +12,11 @@
       "dest": "api/index.ts",
       "methods": ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
     }
+  ],
+  "crons": [
+    {
+      "path": "/api/v1/users/cron/donation-reminders",
+      "schedule": "0 3 * * *"
+    }
   ]
 }

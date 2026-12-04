@@ -1,4 +1,10 @@
 export type TUserRole = "super_admin" | "admin" | "moderator" | "donor";
+export type TProfileStatus = "incomplete" | "pending" | "approved" | "rejected";
+
+export interface IDonationHistoryEntry {
+  date: string;
+  note?: string;
+}
 
 export interface IUser {
   email: string;
@@ -6,6 +12,20 @@ export interface IUser {
   displayName?: string;
   name?: string;
   photoURL?: string;
+  phone?: string;
+  bloodGroup?: string;
+  sscBatch?: string;
+  presentAddress?: string;
+  permanentAddress?: string;
+  occupation?: string;
+  showInBloodBank?: boolean;
+  donationCount?: number;
+  lastDonationDate?: string;
+  donationHistory?: IDonationHistoryEntry[];
+  donationReminderOptIn?: boolean;
+  eligibilityEmailSentForDate?: string;
+  profileStatus?: TProfileStatus;
+  profileSubmittedAt?: string;
   status?: string;
   isDeleted?: boolean;
   created_at?: string;

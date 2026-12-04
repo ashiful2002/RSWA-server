@@ -24,12 +24,14 @@
     "jose": "5.9.6",
     "mongodb": "^6.17.0",
     "mongoose": "^9.9.3",
+    "nodemailer": "^10.6.3",
     "zod": "^4.4.3"
   },
   "devDependencies": {
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/node": "^26.2.0",
+    "@types/nodemailer": "^8.0.2",
     "@typescript-eslint/eslint-plugin": "^8.68.0",
     "@typescript-eslint/parser": "^8.68.0",
     "eslint": "^10.9.1",
@@ -52,8 +54,3 @@
     "jose": "5.9.6"
   }
 }
-
-
-
-
-

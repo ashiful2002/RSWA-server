@@ -12,6 +12,9 @@ router.get(
   userController.getAllUsers
 );
 
+// Cron endpoint for 4-month blood donation eligibility reminders (Vercel Cron)
+router.get("/cron/donation-reminders", userController.triggerDonationReminders);
+
 // Get user by email
 router.get("/:email", userController.getUserByEmail);
 
@@ -35,6 +38,25 @@ router.put(
   "/:email/role",
   auth(USER_ROLE.super_admin, USER_ROLE.admin),
   userController.updateUserRole
+);
+
+// Approve or Reject user profile (Super Admin & Admin)
+router.patch(
+  "/:email/profile-status",
+  auth(USER_ROLE.super_admin, USER_ROLE.admin),
+  userController.updateProfileStatus
+);
+
+// Update private blood donation tracking info (Authenticated User or Admin)
+router.patch(
+  "/:email/donation",
+  auth(
+    USER_ROLE.super_admin,
+    USER_ROLE.admin,
+    USER_ROLE.moderator,
+    USER_ROLE.donor
+  ),
+  userController.updateDonationInfo
 );
 
 // Update user info (Authenticated User or Admin/Super Admin)

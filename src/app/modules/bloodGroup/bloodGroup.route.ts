@@ -10,6 +10,18 @@ const router = Router();
 // Public route to view donors
 router.get("/", bloodGroupController.getBloodGroups);
 
+// Authenticated route to lookup existing donor by phone number for profile autofill
+router.get(
+  "/lookup-phone",
+  auth(
+    USER_ROLE.super_admin,
+    USER_ROLE.admin,
+    USER_ROLE.moderator,
+    USER_ROLE.donor
+  ),
+  bloodGroupController.lookupDonorByPhone
+);
+
 // Public route to submit blood donor form
 router.post(
   "/",

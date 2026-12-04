@@ -55,9 +55,24 @@ const createBloodGroup = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
+const lookupDonorByPhone = catchAsync(async (req: Request, res: Response) => {
+  const phone = typeof req.query.phone === "string" ? req.query.phone : "";
+  const result = await bloodGroupService.findBloodDonorByPhoneFromDB(phone);
+
+  sendResponse(res, {
+    statusCode: 200,
+    success: true,
+    message: result
+      ? "Existing blood donor found"
+      : "No existing blood donor found",
+    data: result,
+  });
+});
+
 export const bloodGroupController = {
   getBloodGroups,
   updateBloodGroup,
   deleteBloodGroup,
   createBloodGroup,
+  lookupDonorByPhone,
 };

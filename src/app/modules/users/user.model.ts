@@ -22,6 +22,59 @@ const userSchema = new Schema<IUser>(
     photoURL: {
       type: String,
     },
+    phone: {
+      type: String,
+    },
+    bloodGroup: {
+      type: String,
+    },
+    sscBatch: {
+      type: String,
+    },
+    presentAddress: {
+      type: String,
+    },
+    permanentAddress: {
+      type: String,
+    },
+    occupation: {
+      type: String,
+    },
+    showInBloodBank: {
+      type: Boolean,
+      default: true,
+    },
+    donationCount: {
+      type: Number,
+      default: 0,
+    },
+    lastDonationDate: {
+      type: String,
+    },
+    donationHistory: {
+      type: [
+        {
+          date: { type: String, required: true },
+          note: { type: String },
+        },
+      ],
+      default: [],
+    },
+    donationReminderOptIn: {
+      type: Boolean,
+      default: true,
+    },
+    eligibilityEmailSentForDate: {
+      type: String,
+    },
+    profileStatus: {
+      type: String,
+      enum: ["incomplete", "pending", "approved", "rejected"],
+      default: "incomplete",
+    },
+    profileSubmittedAt: {
+      type: String,
+    },
     status: {
       type: String,
     },
