@@ -11,6 +11,7 @@ export interface IMarathonRegistration extends Document {
   gender: MarathonGender;
   mobileNumber: string;
   email: string;
+  bloodGroup?: string;
   institutionOrOccupation: string;
   presentAddress: string;
   paymentMethod: PaymentMethod;

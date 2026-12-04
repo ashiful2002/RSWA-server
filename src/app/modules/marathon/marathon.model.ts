@@ -32,6 +32,10 @@ const marathonRegistrationSchema = new Schema<IMarathonRegistration>(
       trim: true,
       lowercase: true,
     },
+    bloodGroup: {
+      type: String,
+      trim: true,
+    },
     institutionOrOccupation: {
       type: String,
       required: [true, "School/College or Designation/Occupation is required"],

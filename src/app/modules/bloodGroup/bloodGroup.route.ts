@@ -10,6 +10,9 @@ const router = Router();
 // Public route to view donors
 router.get("/", bloodGroupController.getBloodGroups);
 
+// Public-safe route to autofill name & blood group by phone (e.g. Marathon form)
+router.get("/public-lookup-phone", bloodGroupController.publicLookupDonorByPhone);
+
 // Authenticated route to lookup existing donor by phone number for profile autofill
 router.get(
   "/lookup-phone",

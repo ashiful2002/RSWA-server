@@ -7,6 +7,7 @@ import {
   MarathonRegistrationModel,
   MarathonSettingsModel,
 } from "./marathon.model";
+import User from "../users/user.model";
 
 const SETTINGS_KEY = "victory-day-2026";
 
@@ -54,11 +55,51 @@ const createRegistrationInDB = async (
   payload: Partial<IMarathonRegistration>
 ) => {
   const settings = await getOrCreateSettings();
+  const fee =
+    payload.category === "Advisor RSWA" ? 500 : settings.registrationFee ?? 55;
+
   const registration = await MarathonRegistrationModel.create({
     ...payload,
-    amount: settings.registrationFee,
+    amount: fee,
     paymentStatus: "pending",
   });
+
+  // Create a donor profile for new emails (compatible with future Google Sign-In)
+  if (payload.email?.trim()) {
+    const normalizedEmail = payload.email.toLowerCase().trim();
+    const existingUser = await User.findOne({ email: normalizedEmail });
+
+    if (!existingUser) {
+      const now = new Date().toISOString();
+      await User.create({
+        email: normalizedEmail,
+        role: "donor",
+        name: payload.name?.trim(),
+        displayName: payload.name?.trim(),
+        phone: payload.mobileNumber?.trim(),
+        bloodGroup: payload.bloodGroup?.trim() || undefined,
+        presentAddress: payload.presentAddress?.trim() || undefined,
+        occupation: payload.institutionOrOccupation?.trim(),
+        profileStatus: "incomplete",
+        isDeleted: false,
+        created_at: now,
+        updated_at: now,
+      });
+    } else if (!existingUser.isDeleted) {
+      const patchFields: Record<string, string> = {};
+      if (!existingUser.phone && payload.mobileNumber?.trim()) {
+        patchFields.phone = payload.mobileNumber.trim();
+      }
+      if (!existingUser.bloodGroup && payload.bloodGroup?.trim()) {
+        patchFields.bloodGroup = payload.bloodGroup.trim();
+      }
+      if (Object.keys(patchFields).length > 0) {
+        patchFields.updated_at = new Date().toISOString();
+        await User.updateOne({ _id: existingUser._id }, { $set: patchFields });
+      }
+    }
+  }
+
   return registration;
 };
 
