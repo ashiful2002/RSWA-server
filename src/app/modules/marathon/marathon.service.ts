@@ -1,0 +1,186 @@
+import {
+  IMarathonRegistration,
+  IMarathonSettings,
+  PaymentStatus,
+} from "./marathon.interface";
+import {
+  MarathonRegistrationModel,
+  MarathonSettingsModel,
+} from "./marathon.model";
+
+const SETTINGS_KEY = "victory-day-2026";
+
+const getOrCreateSettings = async (): Promise<IMarathonSettings> => {
+  let settings = await MarathonSettingsModel.findOne({ key: SETTINGS_KEY });
+  if (!settings) {
+    settings = await MarathonSettingsModel.create({ key: SETTINGS_KEY });
+  }
+  return settings;
+};
+
+const getMarathonSummaryFromDB = async () => {
+  const [settings, maleCount, femaleCount, verifiedCount, pendingCount] =
+    await Promise.all([
+      getOrCreateSettings(),
+      MarathonRegistrationModel.countDocuments({
+        gender: "Male",
+        paymentStatus: { $ne: "rejected" },
+      }),
+      MarathonRegistrationModel.countDocuments({
+        gender: "Female",
+        paymentStatus: { $ne: "rejected" },
+      }),
+      MarathonRegistrationModel.countDocuments({ paymentStatus: "verified" }),
+      MarathonRegistrationModel.countDocuments({ paymentStatus: "pending" }),
+    ]);
+
+  return {
+    maleRegistered: maleCount,
+    femaleRegistered: femaleCount,
+    totalRegistered: maleCount + femaleCount,
+    verifiedCount,
+    pendingCount,
+    maleSlotLimit: settings.maleSlotLimit,
+    femaleSlotLimit: settings.femaleSlotLimit,
+    maleRemaining: Math.max(0, settings.maleSlotLimit - maleCount),
+    femaleRemaining: Math.max(0, settings.femaleSlotLimit - femaleCount),
+    registrationFee: settings.registrationFee,
+    paymentNumbers: settings.paymentNumbers,
+    isOpen: settings.isOpen,
+  };
+};
+
+const createRegistrationInDB = async (
+  payload: Partial<IMarathonRegistration>
+) => {
+  const settings = await getOrCreateSettings();
+  const registration = await MarathonRegistrationModel.create({
+    ...payload,
+    amount: settings.registrationFee,
+    paymentStatus: "pending",
+  });
+  return registration;
+};
+
+const getAllRegistrationsFromDB = async (query: Record<string, unknown>) => {
+  const page = Math.max(1, Number(query.page) || 1);
+  const limit = Math.min(100, Math.max(1, Number(query.limit) || 20));
+  const skip = (page - 1) * limit;
+
+  const filter: Record<string, unknown> = {};
+  if (query.gender && query.gender !== "all") {
+    filter.gender = query.gender;
+  }
+  if (query.category && query.category !== "all") {
+    filter.category = query.category;
+  }
+  if (query.paymentStatus && query.paymentStatus !== "all") {
+    filter.paymentStatus = query.paymentStatus;
+  }
+
+  const search = typeof query.search === "string" ? query.search.trim() : "";
+  if (search) {
+    const regex = new RegExp(search, "i");
+    filter.$or = [
+      { name: regex },
+      { mobileNumber: regex },
+      { email: regex },
+      { institutionOrOccupation: regex },
+      { presentAddress: regex },
+      { transactionId: regex },
+      { senderMobileNumber: regex },
+    ];
+  }
+
+  const [data, total] = await Promise.all([
+    MarathonRegistrationModel.find(filter)
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit),
+    MarathonRegistrationModel.countDocuments(filter),
+  ]);
+
+  return {
+    data,
+    total,
+    page,
+    limit,
+    totalPages: Math.max(1, Math.ceil(total / limit)),
+  };
+};
+
+const updateRegistrationStatusInDB = async (
+  id: string,
+  paymentStatus: PaymentStatus,
+  bibNumber?: string
+) => {
+  const updateFields: Record<string, unknown> = { paymentStatus };
+  if (bibNumber !== undefined) {
+    updateFields.bibNumber = bibNumber;
+  }
+  const updated = await MarathonRegistrationModel.findByIdAndUpdate(
+    id,
+    updateFields,
+    { new: true }
+  );
+  if (!updated) {
+    const err = new Error("Registration not found") as Error & {
+      statusCode?: number;
+    };
+    err.statusCode = 404;
+    throw err;
+  }
+  return updated;
+};
+
+const deleteRegistrationFromDB = async (id: string) => {
+  const deleted = await MarathonRegistrationModel.findByIdAndDelete(id);
+  if (!deleted) {
+    const err = new Error("Registration not found") as Error & {
+      statusCode?: number;
+    };
+    err.statusCode = 404;
+    throw err;
+  }
+  return deleted;
+};
+
+const updateSettingsInDB = async (payload: Partial<IMarathonSettings>) => {
+  const settings = await getOrCreateSettings();
+
+  if (payload.maleSlotLimit !== undefined) {
+    settings.maleSlotLimit = Math.max(1, Number(payload.maleSlotLimit));
+  }
+  if (payload.femaleSlotLimit !== undefined) {
+    settings.femaleSlotLimit = Math.max(1, Number(payload.femaleSlotLimit));
+  }
+  if (payload.registrationFee !== undefined) {
+    settings.registrationFee = Math.max(0, Number(payload.registrationFee));
+  }
+  if (payload.isOpen !== undefined) {
+    settings.isOpen = Boolean(payload.isOpen);
+  }
+  if (payload.paymentNumbers) {
+    settings.paymentNumbers = {
+      bKash:
+        payload.paymentNumbers.bKash?.trim() || settings.paymentNumbers.bKash,
+      Nagad:
+        payload.paymentNumbers.Nagad?.trim() || settings.paymentNumbers.Nagad,
+      Rocket:
+        payload.paymentNumbers.Rocket?.trim() ||
+        settings.paymentNumbers.Rocket,
+    };
+  }
+
+  await settings.save();
+  return settings;
+};
+
+export const marathonService = {
+  getMarathonSummaryFromDB,
+  createRegistrationInDB,
+  getAllRegistrationsFromDB,
+  updateRegistrationStatusInDB,
+  deleteRegistrationFromDB,
+  updateSettingsInDB,
+};
