@@ -229,11 +229,44 @@ const updateDonationInfoInDB = async (
       ? payload.lastDonationDate || undefined
       : existing.lastDonationDate;
 
+  const sortHistory = (items: IDonationHistoryEntry[]) =>
+    [...items].sort((a, b) => {
+      const aSerial =
+        typeof a.serialNumber === "number" ? a.serialNumber : -Infinity;
+      const bSerial =
+        typeof b.serialNumber === "number" ? b.serialNumber : -Infinity;
+      if (bSerial !== aSerial) {
+        return bSerial - aSerial;
+      }
+      return b.date.localeCompare(a.date);
+    });
+
   let nextHistory: IDonationHistoryEntry[] = Array.isArray(
     payload.donationHistory
   )
-    ? payload.donationHistory
+    ? sortHistory(
+        payload.donationHistory.map((entry) => ({
+          serialNumber:
+            typeof entry.serialNumber === "number" && entry.serialNumber > 0
+              ? entry.serialNumber
+              : undefined,
+          date: String(entry.date).trim(),
+          note: entry.note?.trim() || undefined,
+          photoUrl: entry.photoUrl?.trim() || undefined,
+        }))
+      )
     : [...(existing.donationHistory || [])];
+
+  if (Array.isArray(payload.donationHistory) && typeof payload.donationCount !== "number") {
+    const maxSerial = nextHistory.reduce(
+      (max, item) =>
+        typeof item.serialNumber === "number" && item.serialNumber > max
+          ? item.serialNumber
+          : max,
+      0
+    );
+    nextCount = Math.max(nextCount, maxSerial, nextHistory.length);
+  }
 
   if (payload.newDonation?.date) {
     const donatedDate = payload.newDonation.date.trim();
@@ -243,7 +276,7 @@ const updateDonationInfoInDB = async (
         ? payload.newDonation.serialNumber
         : undefined;
 
-    nextHistory = [
+    nextHistory = sortHistory([
       {
         serialNumber: parsedSerial,
         date: donatedDate,
@@ -251,14 +284,7 @@ const updateDonationInfoInDB = async (
         photoUrl: payload.newDonation.photoUrl?.trim() || undefined,
       },
       ...nextHistory,
-    ].sort((a, b) => {
-      if (typeof b.serialNumber === "number" && typeof a.serialNumber === "number") {
-        if (b.serialNumber !== a.serialNumber) {
-          return b.serialNumber - a.serialNumber;
-        }
-      }
-      return b.date.localeCompare(a.date);
-    });
+    ]);
 
     if (typeof payload.donationCount !== "number") {
       if (payload.incrementCount === false) {
