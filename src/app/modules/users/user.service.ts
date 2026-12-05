@@ -15,10 +15,50 @@ const getAllUsersFromDB = async () => {
 
 const getUserByEmailFromDB = async (email: string) => {
   const normalizedEmail = email.toLowerCase().trim();
-  return await User.findOne({
+  const user = await User.findOne({
     email: normalizedEmail,
     isDeleted: { $ne: true },
   });
+
+  if (!user) return null;
+
+  const userObj = user.toObject() as Record<string, any>;
+
+  // Fallback from BloodGroupCollection if profile fields are missing on User doc
+  if (
+    !userObj.presentAddress ||
+    !userObj.permanentAddress ||
+    !userObj.name ||
+    !userObj.bloodGroup ||
+    !userObj.sscBatch
+  ) {
+    let donor = null;
+    if (userObj.phone) {
+      donor = await bloodGroupService.findBloodDonorByPhoneFromDB(userObj.phone);
+    }
+    if (donor) {
+      const donorObj = donor.toObject() as Record<string, any>;
+      if (!userObj.name && !userObj.displayName && donorObj.Name) {
+        userObj.name = donorObj.Name;
+      }
+      if (!userObj.bloodGroup && donorObj.Blood_Group) {
+        userObj.bloodGroup = donorObj.Blood_Group;
+      }
+      if (!userObj.sscBatch && donorObj.SSC_Batch) {
+        userObj.sscBatch = donorObj.SSC_Batch;
+      }
+      if (!userObj.presentAddress) {
+        userObj.presentAddress =
+          donorObj.Present_Address || donorObj.present_address || "";
+      }
+      if (!userObj.permanentAddress) {
+        userObj.permanentAddress =
+          donorObj.Permanent_Address || donorObj.permanent_address || "";
+      }
+    }
+  }
+
+  return userObj;
 };
 
 const getUserRoleFromDB = async (email: string) => {
@@ -125,6 +165,9 @@ const saveUserToDB = async (userData: IUser) => {
     if (userData.displayName) updatePayload.displayName = userData.displayName;
     if (userData.name) updatePayload.name = userData.name;
     if (userData.photoURL) updatePayload.photoURL = userData.photoURL;
+    if (!existingUser.phone && userData.phone) {
+      updatePayload.phone = userData.phone;
+    }
 
     const result = await User.findOneAndUpdate(
       { email: normalizedEmail },
