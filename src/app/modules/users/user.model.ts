@@ -54,8 +54,10 @@ const userSchema = new Schema<IUser>(
     donationHistory: {
       type: [
         {
+          serialNumber: { type: Number },
           date: { type: String, required: true },
           note: { type: String },
+          photoUrl: { type: String },
         },
       ],
       default: [],

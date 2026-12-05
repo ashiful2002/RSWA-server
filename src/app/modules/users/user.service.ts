@@ -202,6 +202,7 @@ interface DonationUpdatePayload {
   donationReminderOptIn?: boolean;
   donationHistory?: IDonationHistoryEntry[];
   newDonation?: IDonationHistoryEntry;
+  incrementCount?: boolean;
 }
 
 const updateDonationInfoInDB = async (
@@ -236,16 +237,42 @@ const updateDonationInfoInDB = async (
 
   if (payload.newDonation?.date) {
     const donatedDate = payload.newDonation.date.trim();
+    const parsedSerial =
+      typeof payload.newDonation.serialNumber === "number" &&
+      payload.newDonation.serialNumber > 0
+        ? payload.newDonation.serialNumber
+        : undefined;
+
     nextHistory = [
       {
+        serialNumber: parsedSerial,
         date: donatedDate,
         note: payload.newDonation.note?.trim() || undefined,
+        photoUrl: payload.newDonation.photoUrl?.trim() || undefined,
       },
       ...nextHistory,
-    ].sort((a, b) => b.date.localeCompare(a.date));
+    ].sort((a, b) => {
+      if (typeof b.serialNumber === "number" && typeof a.serialNumber === "number") {
+        if (b.serialNumber !== a.serialNumber) {
+          return b.serialNumber - a.serialNumber;
+        }
+      }
+      return b.date.localeCompare(a.date);
+    });
 
     if (typeof payload.donationCount !== "number") {
-      nextCount = (existing.donationCount ?? 0) + 1;
+      if (payload.incrementCount === false) {
+        nextCount = Math.max(
+          existing.donationCount ?? 0,
+          parsedSerial ?? 0,
+          nextHistory.length
+        );
+      } else {
+        nextCount = Math.max(
+          (existing.donationCount ?? 0) + 1,
+          parsedSerial ?? 0
+        );
+      }
     }
 
     if (!nextLastDate || donatedDate >= nextLastDate) {

@@ -2,8 +2,10 @@ export type TUserRole = "super_admin" | "admin" | "moderator" | "donor";
 export type TProfileStatus = "incomplete" | "pending" | "approved" | "rejected";
 
 export interface IDonationHistoryEntry {
+  serialNumber?: number;
   date: string;
   note?: string;
+  photoUrl?: string;
 }
 
 export interface IUser {
