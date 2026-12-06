@@ -112,7 +112,11 @@ const createRegistrationInDB = async (
 
   const settings = await getOrCreateSettings();
   const fee =
-    payload.category === "Advisor RSWA" ? 500 : settings.registrationFee ?? 55;
+    payload.category === "Advisor RSWA"
+      ? 500
+      : payload.category === "General People"
+        ? 155
+        : settings.registrationFee ?? 55;
 
   const registration = await MarathonRegistrationModel.create({
     ...payload,
