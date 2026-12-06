@@ -18,6 +18,7 @@ export interface IProject {
   thumbnail: string;
   summary: string;
   description?: string;
+  formLink?: string;
   impactMetrics?: IImpactMetrics;
   startDate?: string;
   endDate?: string;

@@ -47,6 +47,10 @@ const projectSchema = new Schema<IProject>(
       type: String,
       trim: true,
     },
+    formLink: {
+      type: String,
+      trim: true,
+    },
     impactMetrics: {
       type: impactMetricsSchema,
       default: {},

@@ -32,6 +32,7 @@ const createProjectValidationSchema = z.object({
       })
       .min(1, "Summary cannot be empty"),
     description: z.string().optional(),
+    formLink: z.string().trim().optional(),
     impactMetrics: impactMetricsValidationSchema.optional(),
     startDate: z.string().optional(),
     endDate: z.string().optional(),
@@ -48,6 +49,7 @@ const updateProjectValidationSchema = z.object({
     thumbnail: z.string().optional(),
     summary: z.string().optional(),
     description: z.string().optional(),
+    formLink: z.string().trim().optional(),
     impactMetrics: impactMetricsValidationSchema.optional(),
     startDate: z.string().optional(),
     endDate: z.string().optional(),
