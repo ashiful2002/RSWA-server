@@ -24,6 +24,11 @@ const projectSchema = new Schema<IProject>(
       trim: true,
       index: true,
     },
+    previousSlugs: {
+      type: [String],
+      default: [],
+      index: true,
+    },
     category: {
       type: String,
       enum: ["Education", "Health", "Environment", "Relief", "Cultural"],

@@ -13,6 +13,7 @@ export interface IProject {
   _id?: string;
   title: string;
   slug?: string;
+  previousSlugs?: string[];
   category: ProjectCategory;
   status: ProjectStatus;
   thumbnail: string;

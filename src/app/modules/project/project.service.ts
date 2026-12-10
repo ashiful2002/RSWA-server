@@ -5,11 +5,13 @@ import { IProject, IProjectQueryParams } from "./project.interface";
 const slugify = (text: string): string => {
   return text
     .toString()
+    .normalize("NFC")
     .toLowerCase()
     .trim()
-    .replace(/\s+/g, "-")
-    .replace(/[^\w\-]+/g, "")
-    .replace(/\-\-+/g, "-");
+    .replace(/[\s_]+/g, "-")
+    .replace(/[^\p{L}\p{M}\p{N}-]+/gu, "")
+    .replace(/-+/g, "-")
+    .replace(/^-+|-+$/g, "");
 };
 
 const generateUniqueSlug = async (
@@ -116,8 +118,14 @@ const getAllProjectsFromDB = async (queryParams: IProjectQueryParams) => {
 const getSingleProjectFromDB = async (idOrSlug: string) => {
   const isObjectId = mongoose.isValidObjectId(idOrSlug);
   const query = isObjectId
-    ? { $or: [{ _id: idOrSlug }, { slug: idOrSlug }] }
-    : { slug: idOrSlug };
+    ? {
+        $or: [
+          { _id: idOrSlug },
+          { slug: idOrSlug },
+          { previousSlugs: idOrSlug },
+        ],
+      }
+    : { $or: [{ slug: idOrSlug }, { previousSlugs: idOrSlug }] };
 
   const project = await Project.findOne(query);
   if (!project) {
@@ -132,27 +140,47 @@ const getSingleProjectFromDB = async (idOrSlug: string) => {
 };
 
 const updateProjectInDB = async (id: string, payload: Partial<IProject>) => {
+  const isObjectId = mongoose.isValidObjectId(id);
+  const filter = isObjectId
+    ? { $or: [{ _id: id }, { slug: id }, { previousSlugs: id }] }
+    : { $or: [{ slug: id }, { previousSlugs: id }] };
+
+  const existingProject = await Project.findOne(filter);
+  if (!existingProject) {
+    const error = new Error("Project not found") as Error & {
+      statusCode?: number;
+    };
+    error.statusCode = 404;
+    throw error;
+  }
+
+  const projectId = String(existingProject._id);
+
   if (payload.title && !payload.slug) {
-    payload.slug = await generateUniqueSlug(payload.title, id);
+    payload.slug = await generateUniqueSlug(payload.title, projectId);
   } else if (payload.slug) {
-    payload.slug = slugify(payload.slug);
+    payload.slug = slugify(payload.slug) || "project";
     const existing = await Project.findOne({
       slug: payload.slug,
-      _id: { $ne: id },
+      _id: { $ne: existingProject._id },
     });
     if (existing) {
-      payload.slug = await generateUniqueSlug(payload.slug, id);
+      payload.slug = await generateUniqueSlug(payload.slug, projectId);
     }
   }
 
-  const isObjectId = mongoose.isValidObjectId(id);
-  const filter = isObjectId
-    ? { $or: [{ _id: id }, { slug: id }] }
-    : { slug: id };
+  const updateQuery: Record<string, unknown> = { $set: payload };
+  if (
+    payload.slug &&
+    existingProject.slug &&
+    payload.slug !== existingProject.slug
+  ) {
+    updateQuery.$addToSet = { previousSlugs: existingProject.slug };
+  }
 
-  const result = await Project.findOneAndUpdate(
-    filter,
-    { $set: payload },
+  const result = await Project.findByIdAndUpdate(
+    existingProject._id,
+    updateQuery,
     { returnDocument: "after", runValidators: true }
   );
 
