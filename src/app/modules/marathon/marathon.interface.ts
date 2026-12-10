@@ -2,6 +2,7 @@ import { Document } from "mongoose";
 
 export type MarathonCategory = "Student" | "Advisor RSWA" | "General People";
 export type MarathonGender = "Male" | "Female";
+export type TShirtSize = "S" | "M" | "L" | "XL" | "XXL";
 export type PaymentMethod = "bKash" | "Nagad" | "Rocket";
 export type PaymentStatus = "pending" | "verified" | "rejected";
 
@@ -9,6 +10,7 @@ export interface IMarathonRegistration extends Document {
   category: MarathonCategory;
   name: string;
   gender: MarathonGender;
+  tShirtSize?: TShirtSize;
   mobileNumber: string;
   email: string;
   bloodGroup?: string;

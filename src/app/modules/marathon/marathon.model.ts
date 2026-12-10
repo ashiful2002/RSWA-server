@@ -21,6 +21,11 @@ const marathonRegistrationSchema = new Schema<IMarathonRegistration>(
       enum: ["Male", "Female"],
       required: [true, "Gender is required"],
     },
+    tShirtSize: {
+      type: String,
+      enum: ["S", "M", "L", "XL", "XXL"],
+      trim: true,
+    },
     mobileNumber: {
       type: String,
       required: [true, "Mobile number is required"],
