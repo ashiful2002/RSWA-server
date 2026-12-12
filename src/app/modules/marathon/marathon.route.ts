@@ -20,6 +20,11 @@ router.patch(
   auth(USER_ROLE.super_admin, USER_ROLE.admin),
   marathonController.updateSettings
 );
+router.post(
+  "/send-email",
+  auth(USER_ROLE.super_admin),
+  marathonController.sendEmails
+);
 router.patch(
   "/:id/status",
   auth(USER_ROLE.super_admin, USER_ROLE.admin, USER_ROLE.moderator),

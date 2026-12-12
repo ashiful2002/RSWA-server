@@ -69,6 +69,15 @@ const buildPhoneRegex = (rawPhone: string): RegExp | null => {
 const createRegistrationInDB = async (
   payload: Partial<IMarathonRegistration>
 ) => {
+  const settings = await getOrCreateSettings();
+  if (!settings.isOpen) {
+    const error = new Error(
+      "Marathon registration is currently closed."
+    ) as Error & { statusCode?: number };
+    error.statusCode = 400;
+    throw error;
+  }
+
   const normalizedEmail = payload.email?.toLowerCase().trim() || "";
   const trimmedPhone = payload.mobileNumber?.trim() || "";
   const phoneRegex = trimmedPhone ? buildPhoneRegex(trimmedPhone) : null;
@@ -110,7 +119,6 @@ const createRegistrationInDB = async (
     }
   }
 
-  const settings = await getOrCreateSettings();
   const fee =
     payload.category === "Advisor RSWA"
       ? 500

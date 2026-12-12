@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import { marathonService } from "./marathon.service";
+import { sendMarathonFilteredEmails } from "./marathon.email";
 
 const getMarathonSummary = async (_req: Request, res: Response) => {
   try {
@@ -116,6 +117,29 @@ const updateSettings = async (req: Request, res: Response) => {
   }
 };
 
+const sendEmails = async (req: Request, res: Response) => {
+  try {
+    const authUser = (
+      req as Request & { user?: { email?: string; _id?: string } }
+    ).user;
+    const data = await sendMarathonFilteredEmails({
+      ...req.body,
+      sentBy: authUser?.email || authUser?._id,
+    });
+    res.status(200).json({
+      success: true,
+      message: `Emails processed: ${data.sentCount} sent, ${data.skippedCount} skipped, ${data.failedCount} failed.`,
+      data,
+    });
+  } catch (error) {
+    const err = error as Error & { statusCode?: number };
+    res.status(err.statusCode || 500).json({
+      success: false,
+      message: err.message || "Failed to send marathon emails",
+    });
+  }
+};
+
 export const marathonController = {
   getMarathonSummary,
   createRegistration,
@@ -123,4 +147,5 @@ export const marathonController = {
   updateRegistrationStatus,
   deleteRegistration,
   updateSettings,
+  sendEmails,
 };

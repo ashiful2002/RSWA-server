@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import { studentAwardService } from "./studentAward.service";
+import { sendStudentAwardFilteredEmails } from "./studentAward.email";
 
 const createStudentAwardSubmission = async (req: Request, res: Response) => {
   try {
@@ -93,9 +94,33 @@ const deleteStudentAwardSubmission = async (req: Request, res: Response) => {
   }
 };
 
+const sendEmails = async (req: Request, res: Response) => {
+  try {
+    const authUser = (
+      req as Request & { user?: { email?: string; _id?: string } }
+    ).user;
+    const data = await sendStudentAwardFilteredEmails({
+      ...req.body,
+      sentBy: authUser?.email || authUser?._id,
+    });
+    res.status(200).json({
+      success: true,
+      message: `Emails processed: ${data.sentCount} sent, ${data.skippedCount} skipped, ${data.failedCount} failed.`,
+      data,
+    });
+  } catch (error) {
+    const err = error as Error & { statusCode?: number };
+    res.status(err.statusCode || 500).json({
+      success: false,
+      message: err.message || "Failed to send student award emails",
+    });
+  }
+};
+
 export const studentAwardController = {
   createStudentAwardSubmission,
   getAllStudentAwardSubmissions,
   getSingleStudentAwardSubmission,
   deleteStudentAwardSubmission,
+  sendEmails,
 };

@@ -7,6 +7,11 @@ const router = Router();
 
 // Public form submission & GET list routes
 router.post("/", studentAwardController.createStudentAwardSubmission);
+router.post(
+  "/send-email",
+  auth(USER_ROLE.super_admin),
+  studentAwardController.sendEmails
+);
 router.get(
   "/",
   auth(USER_ROLE.super_admin, USER_ROLE.admin, USER_ROLE.moderator),
