@@ -201,9 +201,11 @@ const getAllRegistrationsFromDB = async (query: Record<string, unknown>) => {
     ];
   }
 
+  const sortDirection = query.sortOrder === "asc" ? 1 : -1;
+
   const [data, total] = await Promise.all([
     MarathonRegistrationModel.find(filter)
-      .sort({ createdAt: -1 })
+      .sort({ createdAt: sortDirection, _id: sortDirection })
       .skip(skip)
       .limit(limit),
     MarathonRegistrationModel.countDocuments(filter),
