@@ -18,6 +18,8 @@ export interface MarathonEmailFilters {
 
 export interface SendMarathonEmailPayload {
   filters?: MarathonEmailFilters;
+  selectedIds?: string[];
+  sortOrder?: "asc" | "desc";
   subject: string;
   message: string;
   campaignKey?: string;
@@ -55,6 +57,8 @@ export const sendMarathonFilteredEmails = async (
 ): Promise<SendPersonalizedBatchResult> => {
   const {
     filters = {},
+    selectedIds,
+    sortOrder = "asc",
     subject,
     message,
     campaignKey,
@@ -96,8 +100,12 @@ export const sendMarathonFilteredEmails = async (
     ];
   }
 
+  if (Array.isArray(selectedIds) && selectedIds.length > 0) {
+    query._id = { $in: selectedIds };
+  }
+
   const registrations = await MarathonRegistrationModel.find(query)
-    .sort({ createdAt: 1 })
+    .sort({ createdAt: sortOrder === "desc" ? -1 : 1 })
     .lean();
 
   const recipients: PersonalizedRecipient[] = registrations

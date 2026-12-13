@@ -16,6 +16,8 @@ export interface StudentAwardEmailFilters {
 
 export interface SendStudentAwardEmailPayload {
   filters?: StudentAwardEmailFilters;
+  selectedIds?: string[];
+  sortOrder?: "asc" | "desc";
   subject: string;
   message: string;
   campaignKey?: string;
@@ -63,6 +65,8 @@ export const sendStudentAwardFilteredEmails = async (
 ): Promise<SendPersonalizedBatchResult> => {
   const {
     filters = {},
+    selectedIds,
+    sortOrder = "asc",
     subject,
     message,
     campaignKey,
@@ -130,9 +134,13 @@ export const sendStudentAwardFilteredEmails = async (
     });
   }
 
+  if (Array.isArray(selectedIds) && selectedIds.length > 0) {
+    andConditions.push({ _id: { $in: selectedIds } });
+  }
+
   const query = andConditions.length > 0 ? { $and: andConditions } : {};
   const submissions = await StudentAward.find(query)
-    .sort({ createdAt: 1 })
+    .sort({ createdAt: sortOrder === "desc" ? -1 : 1 })
     .lean();
 
   const recipients: PersonalizedRecipient[] = submissions
