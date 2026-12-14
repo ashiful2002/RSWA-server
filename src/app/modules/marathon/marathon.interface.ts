@@ -37,5 +37,6 @@ export interface IMarathonSettings extends Document {
     Rocket: string;
   };
   isOpen: boolean;
+  allowedCategories?: MarathonCategory[];
   updatedAt?: Date;
 }

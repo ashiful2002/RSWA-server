@@ -120,6 +120,11 @@ const marathonSettingsSchema = new Schema<IMarathonSettings>(
       type: Boolean,
       default: true,
     },
+    allowedCategories: {
+      type: [String],
+      enum: ["Student", "Advisor RSWA", "General People"],
+      default: ["Student", "Advisor RSWA", "General People"],
+    },
   },
   {
     timestamps: true,

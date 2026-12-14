@@ -1,6 +1,7 @@
 import {
   IMarathonRegistration,
   IMarathonSettings,
+  MarathonCategory,
   PaymentStatus,
 } from "./marathon.interface";
 import {
@@ -10,6 +11,11 @@ import {
 import User from "../users/user.model";
 
 const SETTINGS_KEY = "victory-day-2026";
+const ALL_CATEGORIES: MarathonCategory[] = [
+  "Student",
+  "Advisor RSWA",
+  "General People",
+];
 
 const getOrCreateSettings = async (): Promise<IMarathonSettings> => {
   let settings = await MarathonSettingsModel.findOne({ key: SETTINGS_KEY });
@@ -48,6 +54,9 @@ const getMarathonSummaryFromDB = async () => {
     registrationFee: settings.registrationFee,
     paymentNumbers: settings.paymentNumbers,
     isOpen: settings.isOpen,
+    allowedCategories: settings.allowedCategories?.length
+      ? settings.allowedCategories
+      : ALL_CATEGORIES,
   };
 };
 
@@ -73,6 +82,17 @@ const createRegistrationInDB = async (
   if (!settings.isOpen) {
     const error = new Error(
       "Marathon registration is currently closed."
+    ) as Error & { statusCode?: number };
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const allowedCategories = settings.allowedCategories?.length
+    ? settings.allowedCategories
+    : ALL_CATEGORIES;
+  if (!payload.category || !allowedCategories.includes(payload.category)) {
+    const error = new Error(
+      `Registration is currently open only for: ${allowedCategories.join(", ")}.`
     ) as Error & { statusCode?: number };
     error.statusCode = 400;
     throw error;
@@ -270,6 +290,19 @@ const updateSettingsInDB = async (payload: Partial<IMarathonSettings>) => {
   }
   if (payload.isOpen !== undefined) {
     settings.isOpen = Boolean(payload.isOpen);
+  }
+  if (Array.isArray(payload.allowedCategories)) {
+    const valid = payload.allowedCategories.filter((c) =>
+      ALL_CATEGORIES.includes(c)
+    );
+    if (valid.length === 0) {
+      const error = new Error(
+        "At least one allowed category must be selected."
+      ) as Error & { statusCode?: number };
+      error.statusCode = 400;
+      throw error;
+    }
+    settings.allowedCategories = valid;
   }
   if (payload.paymentNumbers) {
     settings.paymentNumbers = {
