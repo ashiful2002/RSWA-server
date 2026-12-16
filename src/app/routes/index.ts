@@ -6,6 +6,7 @@ import { projectRoutes } from "../modules/project/project.route";
 import { studentAwardRoutes } from "../modules/studentAward/studentAward.route";
 import { committeeRoutes } from "../modules/committee/committee.route";
 import { marathonRoutes } from "../modules/marathon/marathon.route";
+import { notablePersonalityRoutes } from "../modules/notablePersonality/notablePersonality.route";
 
 const router = Router();
 
@@ -22,6 +23,7 @@ const moduleRoutes: IModuleRoute[] = [
   { path: "/student-award", route: studentAwardRoutes },
   { path: "/committee", route: committeeRoutes },
   { path: "/marathon", route: marathonRoutes },
+  { path: "/notable-personalities", route: notablePersonalityRoutes },
 ];
 
 moduleRoutes.forEach((r) => router.use(r.path, r.route));
