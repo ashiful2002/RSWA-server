@@ -20,6 +20,7 @@ export interface IProject {
   summary: string;
   description?: string;
   formLink?: string;
+  isFeatured?: boolean;
   impactMetrics?: IImpactMetrics;
   startDate?: string;
   endDate?: string;
@@ -31,6 +32,7 @@ export interface IProjectQueryParams {
   search?: string;
   category?: string;
   status?: string;
+  featured?: string;
   sortField?: string;
   sortOrder?: "asc" | "desc";
   page?: string | number;

@@ -4,7 +4,8 @@ import sendResponse from "../../utils/sendResponse";
 import { projectService } from "./project.service";
 
 const createProject = catchAsync(async (req: Request, res: Response) => {
-  const result = await projectService.createProjectInDB(req.body);
+  const userRole = (req as Request & { user?: { role?: string } }).user?.role;
+  const result = await projectService.createProjectInDB(req.body, userRole);
 
   sendResponse(res, {
     statusCode: 201,
@@ -45,7 +46,8 @@ const getSingleProject = catchAsync(async (req: Request, res: Response) => {
 
 const updateProject = catchAsync(async (req: Request, res: Response) => {
   const id = req.params.id as string;
-  const result = await projectService.updateProjectInDB(id, req.body);
+  const userRole = (req as Request & { user?: { role?: string } }).user?.role;
+  const result = await projectService.updateProjectInDB(id, req.body, userRole);
 
   sendResponse(res, {
     statusCode: 200,

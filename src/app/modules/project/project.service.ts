@@ -37,7 +37,10 @@ const generateUniqueSlug = async (
   }
 };
 
-const createProjectInDB = async (payload: IProject) => {
+const createProjectInDB = async (payload: IProject, userRole?: string) => {
+  if (userRole !== "super_admin") {
+    delete payload.isFeatured;
+  }
   if (!payload.slug || payload.slug.trim() === "") {
     payload.slug = await generateUniqueSlug(payload.title);
   } else {
@@ -57,7 +60,8 @@ const getAllProjectsFromDB = async (queryParams: IProjectQueryParams) => {
     search = "",
     category = "",
     status = "",
-    sortField = "createdAt",
+    featured = "",
+    sortField = "endDate",
     sortOrder = "desc",
     page = 1,
     limit = 9,
@@ -89,14 +93,26 @@ const getAllProjectsFromDB = async (queryParams: IProjectQueryParams) => {
     andConditions.push({ status: status.trim() });
   }
 
+  if (featured === "true") {
+    andConditions.push({ isFeatured: true });
+  } else if (featured === "false") {
+    andConditions.push({ isFeatured: false });
+  }
+
   const query = andConditions.length > 0 ? { $and: andConditions } : {};
 
   const total = await Project.countDocuments(query);
 
-  const sortDirection = sortOrder === "asc" ? -1 : 1;
+  const sortDirection = sortOrder === "asc" ? 1 : -1;
   const sortOptions: Record<string, 1 | -1> = {
     [sortField]: sortDirection,
   };
+  if (sortField === "endDate") {
+    sortOptions["startDate"] = sortDirection;
+    sortOptions["createdAt"] = sortDirection;
+  } else if (sortField !== "createdAt") {
+    sortOptions["createdAt"] = sortDirection;
+  }
   if (sortField !== "_id") {
     sortOptions["_id"] = sortDirection;
   }
@@ -139,7 +155,18 @@ const getSingleProjectFromDB = async (idOrSlug: string) => {
   return project;
 };
 
-const updateProjectInDB = async (id: string, payload: Partial<IProject>) => {
+const updateProjectInDB = async (
+  id: string,
+  payload: Partial<IProject>,
+  userRole?: string
+) => {
+  if (payload.isFeatured !== undefined && userRole !== "super_admin") {
+    const error = new Error(
+      "Only super admin can feature or unfeature projects"
+    ) as Error & { statusCode?: number };
+    error.statusCode = 403;
+    throw error;
+  }
   const isObjectId = mongoose.isValidObjectId(id);
   const filter = isObjectId
     ? { $or: [{ _id: id }, { slug: id }, { previousSlugs: id }] }

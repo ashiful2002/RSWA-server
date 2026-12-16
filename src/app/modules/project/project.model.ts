@@ -56,6 +56,11 @@ const projectSchema = new Schema<IProject>(
       type: String,
       trim: true,
     },
+    isFeatured: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
     impactMetrics: {
       type: impactMetricsSchema,
       default: {},

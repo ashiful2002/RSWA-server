@@ -26,6 +26,13 @@ router.put(
   projectController.updateProject
 );
 
+router.patch(
+  "/:id",
+  auth(USER_ROLE.super_admin, USER_ROLE.admin, USER_ROLE.moderator),
+  validateRequest(projectValidation.updateProjectValidationSchema),
+  projectController.updateProject
+);
+
 router.delete(
   "/:id",
   auth(USER_ROLE.super_admin, USER_ROLE.admin),
