@@ -5,7 +5,7 @@ const emailLogSchema = new Schema<IEmailLog>(
   {
     eventType: {
       type: String,
-      enum: ["marathon", "student_award"],
+      enum: ["marathon", "student_award", "dynamic_form"],
       required: [true, "Event type is required"],
       index: true,
     },
