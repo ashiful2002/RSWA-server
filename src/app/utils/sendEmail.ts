@@ -95,6 +95,12 @@ export interface PersonalizedRecipient {
   variables: Record<string, unknown>;
 }
 
+export interface EmailAttachment {
+  filename: string;
+  content: Buffer;
+  contentType?: string;
+}
+
 export interface SendPersonalizedBatchOptions {
   eventType: EmailEventType;
   campaignKey: string;
@@ -106,6 +112,9 @@ export interface SendPersonalizedBatchOptions {
   skipAlreadySent?: boolean;
   sentBy?: string;
   concurrency?: number;
+  buildAttachments?: (
+    recipient: PersonalizedRecipient
+  ) => Promise<EmailAttachment[]>;
 }
 
 export interface SendPersonalizedBatchResult {
@@ -127,6 +136,7 @@ export const sendPersonalizedBatch = async ({
   skipAlreadySent = true,
   sentBy,
   concurrency = 5,
+  buildAttachments,
 }: SendPersonalizedBatchOptions): Promise<SendPersonalizedBatchResult> => {
   const validRecipients = recipients.filter(
     (r) => typeof r.email === "string" && r.email.trim().length > 0
@@ -214,12 +224,17 @@ export const sendPersonalizedBatch = async ({
             bodyHtml: textToHtmlParagraphs(escapedMessage),
           });
 
+          const attachments = buildAttachments
+            ? await buildAttachments(recipient)
+            : undefined;
+
           await transporter.sendMail({
             from: `"RSWA" <${config.smtp.from}>`,
             to: recipient.email,
             subject: renderedSubject,
             text: renderedText,
             html,
+            ...(attachments && attachments.length > 0 ? { attachments } : {}),
           });
 
           return { recipient, renderedSubject };

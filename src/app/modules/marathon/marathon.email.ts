@@ -5,6 +5,10 @@ import {
   sendPersonalizedBatch,
   SendPersonalizedBatchResult,
 } from "../../utils/sendEmail";
+import {
+  generateMarathonCertificatePdf,
+  loadCertificateTemplateBytes,
+} from "./marathon.certificate";
 
 const MARATHON_LOCATION = "Bholamor (Shapla Chattar), Tura Road, Rowmari";
 
@@ -20,6 +24,7 @@ export interface SendMarathonEmailPayload {
   filters?: MarathonEmailFilters;
   selectedIds?: string[];
   sortOrder?: "asc" | "desc";
+  attachCertificate?: boolean;
   subject: string;
   message: string;
   campaignKey?: string;
@@ -59,6 +64,7 @@ export const sendMarathonFilteredEmails = async (
     filters = {},
     selectedIds,
     sortOrder = "asc",
+    attachCertificate = false,
     subject,
     message,
     campaignKey,
@@ -120,6 +126,10 @@ export const sendMarathonFilteredEmails = async (
     campaignKey?.trim() ||
     `marathon:${subject.trim().toLowerCase().slice(0, 80)}`;
 
+  const templateBytes = attachCertificate
+    ? loadCertificateTemplateBytes()
+    : undefined;
+
   return sendPersonalizedBatch({
     eventType: "marathon",
     campaignKey: resolvedCampaignKey,
@@ -130,5 +140,28 @@ export const sendMarathonFilteredEmails = async (
     headerSubtitle: "Rowmari Students Welfare Association (RSWA)",
     skipAlreadySent,
     sentBy,
+    ...(attachCertificate && templateBytes
+      ? {
+          concurrency: 3,
+          buildAttachments: async (recipient) => {
+            const runnerName = String(recipient.variables.name || "Runner");
+            const safeName =
+              runnerName
+                .replace(/[^a-zA-Z0-9_-]+/g, "_")
+                .replace(/^_+|_+$/g, "") || "Runner";
+            const pdfBuffer = await generateMarathonCertificatePdf(
+              runnerName,
+              templateBytes
+            );
+            return [
+              {
+                filename: `RSWA_Marathon_Certificate_${safeName}.pdf`,
+                content: pdfBuffer,
+                contentType: "application/pdf",
+              },
+            ];
+          },
+        }
+      : {}),
   });
 };
